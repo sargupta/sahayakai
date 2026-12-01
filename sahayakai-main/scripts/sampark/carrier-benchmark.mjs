@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /**
  * SP-17 / SP-18 Carrier Benchmark Runner (Vobiz, Plivo, Exotel).
  *
@@ -15,8 +15,13 @@ import path from 'node:path';
 
 const ALLOWED_CARRIERS = new Set(['vobiz', 'plivo', 'exotel']);
 
+function fail(msg) {
+    console.error(msg);
+    process.exit(1);
+}
+
 function parseArgs(argv) {
-    const out = { carrier: 'vobiz', runs: 5, to: process.env.RIYA_REAL_TEST_NUMBER || '+919800000101', dryRun: false, delayMs: 3000 };
+    const out = { carrier: 'vobiz', runs: 5, to: '', dryRun: false, delayMs: 3000 };
     for (let i = 0; i < argv.length; i += 1) {
         const a = argv[i];
         if (a === '--carrier' && argv[i + 1]) out.carrier = argv[++i].toLowerCase();
@@ -127,10 +132,14 @@ async function main() {
     loadDotEnvLocal();
     const args = parseArgs(process.argv.slice(2));
     if (!ALLOWED_CARRIERS.has(args.carrier)) {
-        console.error(`Unsupported carrier: ${args.carrier}`);
-        process.exit(1);
+        fail(`Unsupported carrier: ${args.carrier}`);
     }
-    const toDigits = normalizeDigits(args.to);
+    const operatorNumber = process.env.RIYA_REAL_TEST_NUMBER?.trim() ?? '';
+    if (!args.dryRun) {
+        if (!/^\+91[6-9]\d{9}$/.test(operatorNumber)) fail('RIYA_REAL_TEST_NUMBER must be +91XXXXXXXXXX');
+    }
+    const target = args.dryRun ? (args.to || 'dryrun') : operatorNumber;
+    const toDigits = normalizeDigits(target);
     const missing = args.dryRun ? [] : checkCarrierEnv(args.carrier);
     if (missing.length > 0) {
         console.error(`Missing env vars for ${args.carrier}: ${missing.join(', ')}`);
