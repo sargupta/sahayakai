@@ -119,14 +119,17 @@ describe('opted_out: the school\'s suppression list', () => {
     });
 });
 
-describe('frequency_cap: at most 4 routine calls per number in 30 days, every path counted', () => {
+/** `n` teacher calls, a minute apart from 10:00 IST. */
+const teacherCallsAt10 = (n: number) => Array.from({ length: n }, (_, i) => ist(10, i));
+
+describe('frequency_cap: at most FREQUENCY_CAP routine calls per number in 30 days, every path counted', () => {
     it(`${FREQUENCY_CAP} earlier calls mixed across Sampark and teachers → the next is frequency_cap`, async () => {
-        const repo = await repoWith({ samparkCalls: [samparkCall('c1', ist(10)), samparkCall('c2', ist(10, 5))], teacherCalls: [ist(10, 10), ist(10, 15)] });
+        const repo = await repoWith({ samparkCalls: [samparkCall('c1', ist(10, 50)), samparkCall('c2', ist(10, 55))], teacherCalls: teacherCallsAt10(FREQUENCY_CAP - 2) });
         expect(await check(repo, ist(11))).toMatchObject({ allowed: false, reason: 'frequency_cap' });
     });
 
-    it('three earlier calls → the fourth is allowed', async () => {
-        const repo = await repoWith({ samparkCalls: [samparkCall('c1', ist(10))], teacherCalls: [ist(10, 10), ist(10, 15)] });
+    it('one call fewer than the cap → the next is allowed', async () => {
+        const repo = await repoWith({ samparkCalls: [samparkCall('c1', ist(10, 50))], teacherCalls: teacherCallsAt10(FREQUENCY_CAP - 2) });
         expect((await check(repo, ist(11))).allowed).toBe(true);
     });
 
@@ -144,19 +147,19 @@ describe('frequency_cap: at most 4 routine calls per number in 30 days, every pa
     });
 
     it('a teacher with no school: the per-number cap still applies (ledger, every school and none)', async () => {
-        const repo = await repoWith({ teacherCalls: [ist(10), ist(10, 1), ist(10, 2), ist(10, 3)] });
+        const repo = await repoWith({ teacherCalls: teacherCallsAt10(FREQUENCY_CAP) });
         expect(await check(repo, ist(11), { orgId: null })).toMatchObject({ allowed: false, reason: 'frequency_cap' });
     });
 
     it('the cap never applies to an emergency closure', async () => {
-        const repo = await repoWith({ teacherCalls: [ist(10), ist(10, 1), ist(10, 2), ist(10, 3)] });
+        const repo = await repoWith({ teacherCalls: teacherCallsAt10(FREQUENCY_CAP) });
         expect((await check(repo, ist(11), { kind: 'emergency' })).allowed).toBe(true);
     });
 
     it('a precounted total (Sampark\'s dispatcher) replaces the store\'s count', async () => {
         const repo = await repoWith();
         const at = ist(11);
-        expect(await checkContact({ orgId: ORG, phone: { hash: hashPhone(PARENT) }, kind: 'routine', at, routineContactsInWindow: 4 }, repo))
+        expect(await checkContact({ orgId: ORG, phone: { hash: hashPhone(PARENT) }, kind: 'routine', at, routineContactsInWindow: FREQUENCY_CAP }, repo))
             .toMatchObject({ allowed: false, reason: 'frequency_cap' });
     });
 });

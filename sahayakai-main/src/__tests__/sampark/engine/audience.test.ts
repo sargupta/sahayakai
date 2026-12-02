@@ -1,6 +1,7 @@
 /**
  * @jest-environment node
  */
+import { FREQUENCY_CAP } from '@/lib/sampark/policy/gate';
 import { bundleAudience, materialiseCampaignIntents } from '@/lib/sampark/audience';
 import { campaignDedupeKey, intentIdFor } from '@/lib/sampark/intents';
 import { createMemorySamparkRepo } from '@/lib/sampark/repo/memory';
@@ -140,7 +141,7 @@ describe('materialiseCampaignIntents', () => {
     it('uses non-emergency calls in the last 30 days for the frequency cap', async () => {
         const repo = createMemorySamparkRepo();
         await seed(repo);
-        const spy = jest.spyOn(repo, 'countCallsToPhoneSince').mockImplementation(async (_o, phoneHash) => (phoneHash === 'hash:gP' ? 4 : 0));
+        const spy = jest.spyOn(repo, 'countCallsToPhoneSince').mockImplementation(async (_o, phoneHash) => (phoneHash === 'hash:gP' ? FREQUENCY_CAP : 0));
         const c = campaign();
         await repo.createCampaign(c);
         const res = await materialiseCampaignIntents({ repo, clock }, c, school(), 'simulated');

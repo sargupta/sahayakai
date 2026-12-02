@@ -1,6 +1,7 @@
 /**
  * @jest-environment node
  */
+import { FREQUENCY_CAP } from '@/lib/sampark/policy/gate';
 import { materialiseCampaignIntents } from '@/lib/sampark/audience';
 import { runDispatchTick, recomputeCampaignCounts, DISPATCH_LOCK_NAME } from '@/lib/sampark/dispatch/dispatcher';
 import { recordOptOut } from '@/lib/sampark/dispatch/settle';
@@ -171,11 +172,11 @@ describe('runDispatchTick — gating at dispatch', () => {
         await runDispatchTick(d, DEFAULT_OPTS);
         // The repo really leaves the practice attempt out of the count.
         expect(await repo.countCallsToPhoneSince(ORG, 'hash:g001', new Date(0), true)).toBe(0);
-        const count = jest.spyOn(repo, 'countCallsToPhoneSince').mockResolvedValue(3); // 3 real calls from elsewhere
+        const count = jest.spyOn(repo, 'countCallsToPhoneSince').mockResolvedValue(FREQUENCY_CAP - 1); // one below the cap, from elsewhere
         clock.advance(2 * HOUR);
         await runDispatchTick(d, DEFAULT_OPTS);
         expect(carrier.placesFor(id)).toBe(2);
-        count.mockResolvedValue(4); // 4 real calls from elsewhere → capped, whatever this intent's practice attempts
+        count.mockResolvedValue(FREQUENCY_CAP); // at the cap, from elsewhere → capped, whatever this intent's practice attempts
         clock.advance(2 * HOUR);
         await runDispatchTick(d, DEFAULT_OPTS);
         expect(await repo.getIntent(ORG, id)).toMatchObject({ status: 'blocked', blockReason: 'frequency_cap' });

@@ -7,7 +7,7 @@
  * voicebot) and synthetic data only. Clocks are fixed; nothing reads the machine's zone.
  *
  *   1. a number on the school's suppression list → teacher call refused `opted_out`, no carrier;
- *   2. a fifth routine call in 30 days → `frequency_cap`, whichever paths made the first four;
+ *   2. a routine call past FREQUENCY_CAP in 30 days → `frequency_cap`, whichever paths made the earlier ones;
  *   3. 19:05 IST → `outside_hours`, no carrier;
  *   4. a keypad 9 on a Sampark call → the next teacher call to that number is refused;
  *   5. a teacher call counts towards Sampark's cap (its dispatcher blocks, never dials);
@@ -41,6 +41,7 @@ const mockDb = {
 };
 jest.mock('@/lib/firebase-admin', () => ({ getDb: async () => mockDb, initializeFirebase: async () => undefined }));
 
+import { FREQUENCY_CAP } from '@/lib/sampark/policy/gate';
 import { NextResponse } from 'next/server';
 
 import { checkContact } from '@/lib/contact-policy';
@@ -171,9 +172,10 @@ describe.each(Object.keys(PROVIDERS) as Provider[])('teacher path via %s', (prov
         expect(mockDocs.get(`parent_outreach/${res.outreachId}`)).toMatchObject({ callStatus: 'failed', callFailureCategory: 'contact_policy_opted_out' });
     });
 
-    it('2. a fifth routine call in 30 days → 409 FREQUENCY_CAP (two Sampark calls + two teacher calls before it)', async () => {
+    it('2. a routine call past FREQUENCY_CAP in 30 days → 409 FREQUENCY_CAP (Sampark calls + teacher calls before it)', async () => {
         await seedSamparkCall('c1', ist(10));
         await seedSamparkCall('c2', ist(10, 5));
+        await seedTeacherContacts(FREQUENCY_CAP - 4, ist(10, 10));
         await teacherCall(ist(10, 30), provider);
         await teacherCall(ist(10, 40), provider);
         expect(carrierHits).toHaveLength(2);
@@ -203,7 +205,7 @@ describe('teacher path: the school and the test override', () => {
         await repo.upsertSuppression({ orgId: ORG, phoneHash: hashPhone(PARENT), phoneLast4: '5678', scope: 'all', source: 'office', officeVerification: 'confirmed', createdAt: ist(9).toISOString(), callId: null } as never);
         expect((await teacherCall(ist(11), 'twilio')).status).toBe(200);
         expect((await teacherCall(ist(19, 5), 'twilio')).body.code).toBe('OUTSIDE_CALLING_HOURS');
-        await seedTeacherContacts(3, ist(10));
+        await seedTeacherContacts(FREQUENCY_CAP - 1, ist(10));
         expect((await teacherCall(ist(11, 30), 'twilio')).body.code).toBe('FREQUENCY_CAP');
     });
 
@@ -236,20 +238,20 @@ describe('Sampark dispatcher, through runDispatchTick', () => {
         return { clock, carrier, d: deps(repo, clock, carrier), intentId: intentIdFor(campaignDedupeKey(camp.id, 'g001')) };
     }
 
-    it('5. teacher calls count towards Sampark\'s cap: after four, the campaign intent is blocked and never dialled', async () => {
+    it('5. teacher calls count towards Sampark\'s cap: at the cap, the campaign intent is blocked and never dialled', async () => {
         const s = await samparkCampaign();
         await teacherCall(ist(10, 10), 'twilio');
         await teacherCall(ist(10, 20), 'vobiz');
         await teacherCall(ist(10, 30), 'exotel');
-        await seedTeacherContacts(1, ist(10, 40));
+        await seedTeacherContacts(FREQUENCY_CAP - 3, ist(10, 40));
         await runDispatchTick(s.d, DEFAULT_OPTS);
         expect(s.carrier.requests).toHaveLength(0);
         expect(await repo.getIntent(ORG, s.intentId)).toMatchObject({ status: 'blocked', blockReason: 'frequency_cap' });
     });
 
-    it('…and with three, the campaign still calls (the cap is four)', async () => {
+    it('…and one below the cap, the campaign still calls', async () => {
         const s = await samparkCampaign();
-        await seedTeacherContacts(3, ist(10));
+        await seedTeacherContacts(FREQUENCY_CAP - 1, ist(10));
         await runDispatchTick(s.d, DEFAULT_OPTS);
         expect(s.carrier.requests).toHaveLength(1);
     });

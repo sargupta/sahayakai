@@ -26,6 +26,7 @@ import {
     type RiyaDeps,
 } from '@/server/sampark/conversation';
 import { SamparkServiceError } from '@/server/sampark/errors';
+import { FREQUENCY_CAP } from '@/lib/sampark/policy/gate';
 import { sargvisionRosterEnabled } from '@/server/sampark/sargvision';
 import type { SamparkSchool } from '@/types/sampark';
 
@@ -196,14 +197,21 @@ describe('Sargvision roster calls (Riya service)', () => {
         expect(s.fetchImpl).toHaveBeenCalledTimes(1);
     });
 
-    it('caps calls per contact; another contact is unaffected', async () => {
+    // Founder bug 2026-12-02: the founder's own allow-listed number was refused with "already called
+    // four times in the last 30 days" while testing. Class gate: an allow-listed team number on the
+    // roster is never stopped by the 30-day frequency cap NOR by the per-contact daily cap, however
+    // many times it is called; families keep both caps (gate.test / frequency-cap-12.test).
+    it('never caps calls to an allow-listed team number: more than FREQUENCY_CAP calls all ring', async () => {
         const s = await setupRoster({ env: localEnv({ SAMPARK_RIYA_TEST_DAILY_CAP: '1' }) });
-        await (await start(s.deps, 'sv-shree')).run();
-        // The first call is still "initiated", which also holds the school lock; finish it as the webhook would.
-        const [first] = await s.calls.listCalls(SARGVISION_ORG_ID, 10);
-        await s.calls.mutateCall(SARGVISION_ORG_ID, first.id, (c) => ({ ...c, state: 'completed', endedAt: c.createdAt }));
-        await s.deps.repo.releaseLock(`riya:${SARGVISION_ORG_ID}`, first.id).catch(() => undefined);
-        expect(await code((await start(s.deps, 'sv-shree')).run())).toMatch(/TEST_CALL_CAP_REACHED|RIYA_CALL_IN_PROGRESS/);
+        for (let i = 0; i < FREQUENCY_CAP + 2; i++) {
+            const { preview, run } = await start(s.deps, 'sv-abhishek');
+            expect(preview.refusals.map((r) => r.code)).not.toContain('GATE_BLOCKED');
+            const r = await run();
+            expect(r.call.state).toBe('initiated');
+            await s.calls.mutateCall(SARGVISION_ORG_ID, r.call.id, (c) => ({ ...c, state: 'completed', endedAt: c.createdAt }));
+            await s.deps.repo.releaseLock(`riya:${SARGVISION_ORG_ID}`, r.call.id).catch(() => undefined);
+        }
+        expect(s.fetchImpl).toHaveBeenCalledTimes(FREQUENCY_CAP + 2);
     });
 
     it('refuses a number that is not on the allow-list', async () => {

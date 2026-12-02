@@ -301,6 +301,15 @@ export function sargvisionAnytimeCalls(env: Env, school: SamparkSchool): boolean
     return env.SAMPARK_SARGVISION_ANYTIME_CALLS?.trim() === 'true' && sargvisionLocalEmulator(env) && sargvisionRosterMode(env, school);
 }
 
+/**
+ * A Sargvision roster contact whose number is on SAMPARK_RIYA_TEST_ALLOWED_NUMBERS: a team member's
+ * own phone, exempt from the 30-day frequency cap (founder decision 2026-12-02). Only in roster
+ * mode, so a real school's families are never exempt.
+ */
+export function rosterTestNumberExempt(env: Env, school: SamparkSchool, guardian: SamparkGuardian): boolean {
+    return sargvisionRosterMode(env, school) && rosterNumberAllowed(env, guardian);
+}
+
 function rosterNumberAllowed(env: Env, guardian: SamparkGuardian): boolean {
     return allowedTestNumbers(env).some((e164) => hashPhone(e164) === guardian.phoneHash);
 }
@@ -660,7 +669,9 @@ async function evaluate(deps: RiyaDeps, orgId: string, input: RiyaPreviewInput):
     const since = new Date(now.getTime() - FREQUENCY_WINDOW_MS);
     // As in the notice dispatcher: the cap is counted on the GUARDIAN's number even in Test mode
     // (test calls are recorded against the test phone, so they never add to it).
-    const recentCallsToPhone = spec.emergency
+    // Founder decision 2026-12-02: the team's own allow-listed numbers on the Sargvision roster are
+    // test phones, not families, so the frequency cap never stops a test call to them.
+    const recentCallsToPhone = spec.emergency || rosterTestNumberExempt(env, school, guardian)
         ? 0
         : (await deps.repo.countCallsToPhoneSince(orgId, guardian.phoneHash, since, true)) +
           (await deps.calls.countRealCallsToPhoneSince(orgId, guardian.phoneHash, since));
@@ -885,10 +896,13 @@ export async function startRiyaCall(deps: RiyaDeps, orgId: string, uid: string, 
         let realCallsToday = 0;
         for (const p of REAL_CONVERSATION_PROVIDERS) realCallsToday += await deps.calls.countCallsSince(orgId, dayAgo, p);
         if (sargvisionRosterMode(env, school)) {
-            // Roster: the cap is per contact (their own number), counted the same way.
-            const toContact = recent.filter((c) => isRealProvider(c.provider) && c.createdAt >= dayAgo.toISOString() && c.phoneHash === dest.phoneHash
-                && !(c.state === 'failed' && !c.providerConversationId && (c.failureReason ?? '').startsWith('rejected:'))).length;
-            if (toContact >= testDailyCap(env)) throw conflict('TEST_CALL_CAP_REACHED', 'The daily cap on Riya test calls to this contact has been reached');
+            // Roster: the team's own allow-listed numbers have no daily cap (founder decision
+            // 2026-12-02: unlimited test calls). Any other roster contact keeps the per-contact cap.
+            if (!rosterTestNumberExempt(env, school, guardian)) {
+                const toContact = recent.filter((c) => isRealProvider(c.provider) && c.createdAt >= dayAgo.toISOString() && c.phoneHash === dest.phoneHash
+                    && !(c.state === 'failed' && !c.providerConversationId && (c.failureReason ?? '').startsWith('rejected:'))).length;
+                if (toContact >= testDailyCap(env)) throw conflict('TEST_CALL_CAP_REACHED', 'The daily cap on Riya test calls to this contact has been reached');
+            }
         } else if (realCallsToday - refused >= testDailyCap(env)) {
             throw conflict('TEST_CALL_CAP_REACHED', 'The daily cap on Riya test calls for this school has been reached');
         }

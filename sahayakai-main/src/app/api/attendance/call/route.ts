@@ -370,7 +370,7 @@ function alreadyDialled(ctx: { userId: string; outreachId: string }): NextRespon
 
 /**
  * The shared contact check refused (src/lib/contact-policy): the school's opt-outs (a keypad 9 on a
- * Sampark call blocks this call too), at most 4 routine calls to the number in 30 days across every
+ * Sampark call blocks this call too), at most FREQUENCY_CAP (12) routine calls to the number in 30 days across every
  * path, or the hours. Outside hours keeps its wire contract (409 OUTSIDE_CALLING_HOURS +
  * nextAllowedAt). A check that could not run fails closed with 503. Released by POST like every
  * other refusal.
