@@ -98,7 +98,6 @@ jest.mock('@/components/onboarding/feature-spotlight', () => ({
 }));
 
 // Dashboard data hooks (as in vidya/dashboard-home-orb.test.tsx).
-jest.mock('react-markdown', () => ({ __esModule: true, default: ({ children }: { children: string }) => children }));
 jest.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: jest.fn() }) }));
 jest.mock('@/hooks/use-onboarding-progress', () => ({
     useOnboardingProgress: () => ({

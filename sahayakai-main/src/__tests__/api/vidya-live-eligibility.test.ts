@@ -94,7 +94,7 @@ describe('every surface uses the server-decided switch', () => {
 
     it('start-session decides access through liveVoiceAccess, with no allowlist of its own', () => {
         const route = readFileSync(path.join(SRC, 'app/api/vidya-voice/start-session/route.ts'), 'utf8');
-        expect(route).toMatch(/liveVoiceAccess\(uid\)/);
+        expect(route).toMatch(/liveVoiceAccess\(uid[,)]/);
         expect(route).not.toMatch(/VIDYA_VOICE_LIVE_ALLOWED_UIDS|parseAllowlist/);
     });
 });
