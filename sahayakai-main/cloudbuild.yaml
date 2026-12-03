@@ -106,7 +106,9 @@ steps:
       # revision kept its own warm instance forever: by 2026-10 that was 55 idle
       # instances (34 Singapore + 21 Mumbai), roughly Rs 3k/day. --min is split
       # across revisions that actually receive traffic, so tags cost nothing.
-      - --min=1
+      # Since 3 Dec 2026 the service minimum is 0 (founder decision: pay only when the
+      # app is used); the first request after an idle spell takes a cold start.
+      - --min=0
       - --min-instances=0
       - --update-secrets=GOOGLE_GENAI_API_KEY=GOOGLE_GENAI_API_KEY:latest,FIREBASE_SERVICE_ACCOUNT_KEY=FIREBASE_SERVICE_ACCOUNT_KEY:latest,CRON_SECRET=CRON_SECRET:latest,SAHAYAKAI_REQUEST_SIGNING_KEY=SAHAYAKAI_REQUEST_SIGNING_KEY:latest,YOUTUBE_API_KEY=YOUTUBE_API_KEY:latest,SARVAM_AI_API_KEY=SARVAM_AI_API_KEY:latest,RAZORPAY_KEY_SECRET=razorpay-key-secret:latest,RAZORPAY_WEBHOOK_SECRET=razorpay-webhook-secret:latest,TWILIO_ACCOUNT_SID=TWILIO_ACCOUNT_SID:latest,TWILIO_AUTH_TOKEN=TWILIO_AUTH_TOKEN:latest,SAHAYAKAI_AGENTS_AUDIENCE=SAHAYAKAI_AGENTS_AUDIENCE:latest,PROFILE_COMPLETE_COOKIE_SECRET=PROFILE_COMPLETE_COOKIE_SECRET:latest,DEMO_CALL_PEPPER=DEMO_CALL_PEPPER:latest,DEMO_CALL_ENC_KEY=DEMO_CALL_ENC_KEY:latest,VOBIZ_AUTH_ID=VOBIZ_AUTH_ID:latest,VOBIZ_AUTH_TOKEN=VOBIZ_AUTH_TOKEN:latest,VOBIZ_FROM_NUMBER=VOBIZ_FROM_NUMBER:latest,SAMPARK_PII_KEY=SAMPARK_PII_KEY:latest,SAMPARK_PHONE_PEPPER=SAMPARK_PHONE_PEPPER:latest,VIDYA_VOICE_LIVE_ALLOWED_UIDS=VIDYA_VOICE_LIVE_ALLOWED_UIDS:latest
       # Sidecar URL — pinned to PROD service so a fresh deploy cannot
@@ -211,7 +213,9 @@ steps:
       # revision kept its own warm instance forever: by 2026-10 that was 55 idle
       # instances (34 Singapore + 21 Mumbai), roughly Rs 3k/day. --min is split
       # across revisions that actually receive traffic, so tags cost nothing.
-      - --min=1
+      # Since 3 Dec 2026 the service minimum is 0 (founder decision: pay only when the
+      # app is used); the first request after an idle spell takes a cold start.
+      - --min=0
       - --min-instances=0
       - --update-secrets=GOOGLE_GENAI_API_KEY=GOOGLE_GENAI_API_KEY:latest,FIREBASE_SERVICE_ACCOUNT_KEY=FIREBASE_SERVICE_ACCOUNT_KEY:latest,CRON_SECRET=CRON_SECRET:latest,SAHAYAKAI_REQUEST_SIGNING_KEY=SAHAYAKAI_REQUEST_SIGNING_KEY:latest,YOUTUBE_API_KEY=YOUTUBE_API_KEY:latest,SARVAM_AI_API_KEY=SARVAM_AI_API_KEY:latest,RAZORPAY_KEY_SECRET=razorpay-key-secret:latest,RAZORPAY_WEBHOOK_SECRET=razorpay-webhook-secret:latest,TWILIO_ACCOUNT_SID=TWILIO_ACCOUNT_SID:latest,TWILIO_AUTH_TOKEN=TWILIO_AUTH_TOKEN:latest,SAHAYAKAI_AGENTS_AUDIENCE=SAHAYAKAI_AGENTS_AUDIENCE:latest,PROFILE_COMPLETE_COOKIE_SECRET=PROFILE_COMPLETE_COOKIE_SECRET:latest,DEMO_CALL_PEPPER=DEMO_CALL_PEPPER:latest,DEMO_CALL_ENC_KEY=DEMO_CALL_ENC_KEY:latest,VOBIZ_AUTH_ID=VOBIZ_AUTH_ID:latest,VOBIZ_AUTH_TOKEN=VOBIZ_AUTH_TOKEN:latest,VOBIZ_FROM_NUMBER=VOBIZ_FROM_NUMBER:latest,SAMPARK_PII_KEY=SAMPARK_PII_KEY:latest,SAMPARK_PHONE_PEPPER=SAMPARK_PHONE_PEPPER:latest,VIDYA_VOICE_LIVE_ALLOWED_UIDS=VIDYA_VOICE_LIVE_ALLOWED_UIDS:latest
       # SAMPARK_ENABLED / SAMPARK_LIVE_DIAL_ENABLED / SAMPARK_ELEVENLABS_ENABLED: school-to-parent calling
