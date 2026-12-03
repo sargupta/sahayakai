@@ -34,7 +34,8 @@ import {
  *
  * Two gates, both closed by default:
  *   1. `VIDYA_VOICE_LIVE_ENABLED` must be `"true"`.
- *   2. the caller's uid must be on the Live allowlist, a comma-separated list of uids
+ *   2. the caller's uid must be on the Live allowlist, a comma-separated list of uids,
+ *      or the caller's plan must be listed in VIDYA_VOICE_LIVE_PLANS
  *      (liveVoiceAccess, src/lib/vidya-live/live-access.ts). Unset or empty means NOBODY — a live socket is
  *      billable and unrehearsed, so it opens for a named canary cohort,
  *      not for whoever happens to tap the orb.
@@ -118,12 +119,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  // 2-3. Feature flag, exact-match allowlist and voice-service URL, decided in ONE
+  // 2-3. Feature flag, exact-match allowlist (or a plan in VIDYA_VOICE_LIVE_PLANS)
+  //      and voice-service URL, decided in ONE
   //      place (src/lib/vidya-live/live-access.ts) that /api/vidya-voice/eligibility
   //      also uses, so the app only shows the Live orb to teachers this route serves.
   //      Same 503 for every refusal: a teacher outside the cohort sees the ordinary
   //      "not available" fallback, not an access-denied that invites probing.
-  const access = liveVoiceAccess(uid);
+  const access = liveVoiceAccess(uid, process.env, request.headers.get('x-user-plan'));
   if (!access.ok) {
     if (access.reason === 'no_base_url') {
       logger.error('neither VIDYA_VOICE_STREAM_BASE_URL nor NEXT_PUBLIC_SAHAYAKAI_AGENTS_URL is set', undefined, 'VIDYA_VOICE');
