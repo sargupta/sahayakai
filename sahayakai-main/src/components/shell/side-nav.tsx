@@ -149,7 +149,7 @@ function FullItem({ item, tier, onNavigate }: { item: NavItem; tier: NavSection[
                     ? "min-h-11 font-display text-value font-semibold tracking-[-0.005em]"
                     : "min-h-10 text-tile font-medium",
                 item.active
-                    ? "border-line-hairline bg-milk-400 text-ink-900"
+                    ? "border-transparent bg-tint-accent-strong font-semibold text-saffron-600"
                     : "border-transparent text-ink-600 hover:bg-tint-subtle hover:text-ink-900",
             )}
         >
@@ -164,11 +164,7 @@ function FullItem({ item, tier, onNavigate }: { item: NavItem; tier: NavSection[
             <span className={cn("min-w-0 flex-1 break-words leading-snug", item.active && tier === "secondary" && "font-semibold")}>
                 {item.label}
             </span>
-            {item.badge ? (
-                <Badge badge={item.badge} />
-            ) : (
-                item.active && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-pill bg-saffron-500" />
-            )}
+            {item.badge && <Badge badge={item.badge} />}
         </ItemLink>
     );
     return <li>{item.wrap ? item.wrap(node) : node}</li>;
@@ -191,7 +187,7 @@ function RailTile({
                 className={cn(
                     "relative flex h-9 w-12 items-center justify-center rounded-pill border transition-colors duration-small ease-standard",
                     active
-                        ? "border-line-hairline bg-milk-400 text-saffron-600"
+                        ? "border-transparent bg-tint-accent-strong text-saffron-600"
                         : "border-transparent text-ink-600 group-hover/rail:bg-tint-subtle group-hover/rail:text-ink-900",
                 )}
             >
@@ -206,7 +202,7 @@ function RailTile({
             <span
                 className={cn(
                     "max-w-full text-center text-xs leading-tight",
-                    active ? "font-semibold text-ink-900" : "font-medium text-ink-600",
+                    active ? "font-semibold text-saffron-600" : "font-medium text-ink-600",
                 )}
             >
                 {label}
@@ -260,7 +256,7 @@ function RailFold({ section, onNavigate }: { section: NavSection; onNavigate?: (
     );
 }
 
-function FullSection({ section, onNavigate }: { section: NavSection; onNavigate?: () => void }) {
+function FullSection({ section, onNavigate, first = false }: { section: NavSection; onNavigate?: () => void; first?: boolean }) {
     const listId = useId();
     const containsActive = section.items.some((i) => i.active);
     const [open, setOpen] = useState(section.fold ? (section.fold.defaultOpen ?? false) || containsActive : true);
@@ -297,6 +293,8 @@ function FullSection({ section, onNavigate }: { section: NavSection; onNavigate?
 
     return (
         <div>
+            {/* Unlabelled groups after the first open with a border-row hairline (design system SideRail). */}
+            {!section.label && !first && <div aria-hidden="true" className="mx-3 mb-2 h-px bg-line-row" />}
             {section.label && <p className="type-eyebrow mb-1 flex min-h-7 items-center px-3 text-ink-500">{section.label}</p>}
             {list}
         </div>
@@ -336,7 +334,10 @@ export function ProductSideNav({
             data-force-full={forceFull ? "true" : undefined}
             className={cn(
                 "side-nav flex h-full shrink-0 flex-col bg-surface-chrome",
-                !forceFull && "sticky top-0 hidden h-svh border-r border-line-hairline md:flex",
+                // Design system SideRail: a glass panel floating on the page wash
+                // (surface-chrome, border-glass edge, radius-sheet, shadow-float).
+                !forceFull &&
+                    "side-nav--floating sticky top-3 my-3 ml-3 hidden h-[calc(100svh-1.5rem)] overflow-hidden rounded-sheet border border-line-glass shadow-float md:flex",
                 "transition-[width] duration-sheet ease-standard motion-reduce:transition-none",
                 className,
             )}
@@ -381,8 +382,8 @@ export function ProductSideNav({
             <nav aria-label={label} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 {/* Sidebar */}
                 <div className="nav-full space-y-5 px-3 pb-6 pt-1">
-                    {sections.map((section) => (
-                        <FullSection key={section.key} section={section} onNavigate={onNavigate} />
+                    {sections.map((section, i) => (
+                        <FullSection key={section.key} section={section} onNavigate={onNavigate} first={i === 0} />
                     ))}
                 </div>
                 {/* Rail */}
