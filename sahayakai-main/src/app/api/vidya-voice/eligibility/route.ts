@@ -4,6 +4,7 @@ import { liveVoiceAccess } from '@/lib/vidya-live/live-access';
 
 /**
  * GET /api/vidya-voice/eligibility → { live: boolean }
+ * (allowlisted uid, or a plan listed in VIDYA_VOICE_LIVE_PLANS)
  *
  * Asked once by the app shell (VidyaLiveProvider) before it shows the
  * hands-free VIDYA orb. `live: false` keeps the tap-to-talk VIDYA, so a
@@ -18,5 +19,5 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
     const uid = request.headers.get('x-user-id');
     if (!uid) return NextResponse.json({ live: false }, { status: 401 });
-    return NextResponse.json({ live: liveVoiceAccess(uid).ok }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ live: liveVoiceAccess(uid, process.env, request.headers.get('x-user-plan')).ok }, { headers: { 'Cache-Control': 'no-store' } });
 }

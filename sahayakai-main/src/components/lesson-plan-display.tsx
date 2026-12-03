@@ -352,7 +352,7 @@ ${editablePlan.materials.map((mat: string, i: number) => `• ${mat}`).join('\n'
 
 ACTIVITIES:
 ${editablePlan.activities.map((act: any, i: number) => `
-${i + 1}. ${act.name} (${act.duration})
+${i + 1}. ${act.phase ? `[${act.phase}] ` : ''}${act.name} (${act.duration})
    ${act.description}
 `).join('\n')}
 
@@ -494,6 +494,13 @@ ${editablePlan.assessment}
               </div>
             </AccordionTrigger>
             <AccordionContent className="text-foreground/80 space-y-4 pt-4">
+              {/* Every activity carries its 5E phase (schema: src/ai/flows/lesson-plan-generator.ts);
+                  show it so the teacher sees the lesson follows the 5E model. */}
+              {editablePlan.activities.some((a) => a.phase) && (
+                <p className="text-xs text-muted-foreground">
+                  5E model: Engage · Explore · Explain · Elaborate · Evaluate
+                </p>
+              )}
               {editablePlan.activities.map((activity, index) => (
                 <div key={index} className="pl-4 border-l-2 border-primary/50 space-y-2">
                   {isEditing ? (
@@ -533,9 +540,20 @@ ${editablePlan.assessment}
                   ) : (
                     <>
                       <h4 className="font-semibold text-foreground">
+                        {activity.phase && (
+                          <span className="mr-2 inline-block rounded-pill bg-primary/10 px-2 py-0.5 align-middle text-xs font-semibold text-primary">
+                            {activity.phase}
+                          </span>
+                        )}
                         <span dangerouslySetInnerHTML={{ __html: renderMarkdown(activity.name) }} /> ({activity.duration})
                       </h4>
                       <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: renderMarkdown(activity.description) }} />
+                      {activity.understandingCheck && (
+                        <p className="text-sm text-foreground/70">
+                          <span className="font-semibold">Check for understanding: </span>
+                          {activity.understandingCheck}
+                        </p>
+                      )}
                     </>
                   )}
                 </div>

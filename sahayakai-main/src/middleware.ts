@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { jwtVerify, importX509, createRemoteJWKSet } from 'jose';
+import { applyPlanFloor, type PlanType } from '@/lib/plan-utils';
 import { CHOOSER_SEGMENT, needsProviderChoice, parseProviderChoice, PROVIDER_COOKIE, providerChoiceRequired } from '@/lib/sampark/provider-choice';
 import {
     PROFILE_COMPLETE_COOKIE,
@@ -515,14 +516,18 @@ export async function middleware(request: NextRequest) {
                     requestHeaders.set('x-user-name', tokenName);
                 }
                 // Plan from Firebase custom claims — set via Admin SDK when plan changes
-                // Falls back to 'free' if claim not yet set (new users, pre-migration users)
+                // Falls back to 'free' if claim not yet set (new users, pre-migration users),
+                // then the PLAN_FLOOR lift below applies.
                 const plan = (decoded as Record<string, unknown>).planType;
                 // Normalize legacy values: 'institution' → 'premium'; 'pro'/'gold'/'premium' pass through
                 const VALID_PLANS = ['free', 'pro', 'gold', 'premium'];
                 const LEGACY: Record<string, string> = { institution: 'premium' };
                 const raw = typeof plan === 'string' ? plan : '';
                 const resolved = LEGACY[raw] ?? (VALID_PLANS.includes(raw) ? raw : 'free');
-                requestHeaders.set('x-user-plan', resolved);
+                // Pilot plan floor (PLAN_FLOOR, e.g. 'pro'): lifts Free and claim-less users
+                // so every teacher gets cloud voice and Pro limits; never lowers a paid tier.
+                // See applyPlanFloor in src/lib/plan-utils.ts.
+                requestHeaders.set('x-user-plan', applyPlanFloor(resolved as PlanType, process.env.PLAN_FLOOR));
                 // Onboarding fast-path: a verified `onboardingCompleted` custom
                 // claim lets an already-onboarded user skip the /onboarding gate
                 // WITHOUT a profile-complete cookie. The backfill script stamps

@@ -22,6 +22,7 @@ const config: Config = {
         '^lucide-react$': '<rootDir>/src/__mocks__/lucide-react.ts',
         '^lucide-react/(.*)$': '<rootDir>/src/__mocks__/lucide-react.ts',
         '^uuid$': '<rootDir>/src/__mocks__/uuid.ts',
+        '^react-markdown$': '<rootDir>/src/__mocks__/react-markdown.tsx',
     },
 
     collectCoverage: true,

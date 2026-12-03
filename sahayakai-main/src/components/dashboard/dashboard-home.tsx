@@ -39,6 +39,7 @@ import { deriveOrbState } from "@/components/vidya/orb-state";
 import { usePrefersReducedMotion, useVidyaSpeaking } from "@/components/vidya/use-vidya-signals";
 import { AutoCompleteInput } from "@/components/auto-complete-input";
 import Link from "next/link";
+import ReactMarkdown from "react-markdown";
 import { useRouter } from "next/navigation";
 import { BookOpen, BrainCircuit, ClipboardCheck, ClipboardList, FileText, FlaskConical, Lightbulb, ArrowRight, X, RefreshCw, type LucideIcon } from "lucide-react";
 import { auth } from "@/lib/firebase";
@@ -474,7 +475,10 @@ export function DashboardHome() {
               >
                 <div className="prose prose-sm max-w-none text-foreground">
                   <h3 className="text-saffron-600 dark:text-primary font-bold mb-2 text-lg flex items-center gap-2"><Lightbulb className="h-5 w-5" />{t("Answer")}</h3>
-                  <div className="whitespace-pre-wrap">{answer}</div>
+                  {/* The answer is Markdown (bold lead-ins, bullet lists); render it, never the raw asterisks. */}
+                  <div className="[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1 [&_p]:my-2">
+                    <ReactMarkdown>{answer}</ReactMarkdown>
+                  </div>
                   <p className="text-xs text-muted-foreground mt-3 not-prose">
                     {t("Sahayak can make mistakes. Please review generated content.")}
                   </p>

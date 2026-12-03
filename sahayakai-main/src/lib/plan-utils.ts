@@ -21,6 +21,24 @@ export function normalizePlan(raw: string | undefined | null): PlanType {
     return LEGACY_MAP[lower] ?? (isValidPlan(lower) ? lower : 'free');
 }
 
+const PLAN_RANK: Record<PlanType, number> = { free: 0, pro: 1, gold: 2, premium: 3 };
+
+/**
+ * Lift a plan to the deployment's plan floor (`PLAN_FLOOR`), never lower it.
+ *
+ * During the school pilot every teacher who signs in is treated as at least
+ * Pro (founder decision, 3 Dec 2026): cloud voice for VIDYA (Sarvam / neural
+ * TTS) and Pro usage limits, without anyone paying. A paid Gold or Premium
+ * user keeps their tier. An unset, empty or unknown floor changes nothing, so
+ * removing `PLAN_FLOOR` from the service returns everyone to their own plan.
+ */
+export function applyPlanFloor(plan: PlanType, floorRaw: string | undefined | null): PlanType {
+    if (!floorRaw) return plan;
+    const floor = floorRaw.trim().toLowerCase();
+    if (!isValidPlan(floor)) return plan;
+    return PLAN_RANK[floor] > PLAN_RANK[plan] ? floor : plan;
+}
+
 function isValidPlan(v: string): v is PlanType {
     return v === 'free' || v === 'pro' || v === 'gold' || v === 'premium';
 }

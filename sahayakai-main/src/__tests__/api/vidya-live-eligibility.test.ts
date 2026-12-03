@@ -94,7 +94,34 @@ describe('every surface uses the server-decided switch', () => {
 
     it('start-session decides access through liveVoiceAccess, with no allowlist of its own', () => {
         const route = readFileSync(path.join(SRC, 'app/api/vidya-voice/start-session/route.ts'), 'utf8');
-        expect(route).toMatch(/liveVoiceAccess\(uid\)/);
+        expect(route).toMatch(/liveVoiceAccess\(uid[,)]/);
         expect(route).not.toMatch(/VIDYA_VOICE_LIVE_ALLOWED_UIDS|parseAllowlist/);
+    });
+});
+
+describe('liveVoiceAccess by plan (VIDYA_VOICE_LIVE_PLANS)', () => {
+    const BASE = {
+        VIDYA_VOICE_LIVE_ENABLED: 'true',
+        VIDYA_VOICE_LIVE_ALLOWED_UIDS: 'u-allowed',
+        VIDYA_VOICE_STREAM_BASE_URL: 'https://voice.test',
+        NODE_ENV: 'production',
+    };
+
+    it('lets a listed plan in without the allowlist', () => {
+        expect(liveVoiceAccess('u-other', { ...BASE, VIDYA_VOICE_LIVE_PLANS: 'pro;gold;premium' }, 'pro').ok).toBe(true);
+    });
+
+    it('keeps a plan that is not listed out', () => {
+        expect(liveVoiceAccess('u-other', { ...BASE, VIDYA_VOICE_LIVE_PLANS: 'gold,premium' }, 'pro')).toEqual({ ok: false, reason: 'not_allowlisted' });
+        expect(liveVoiceAccess('u-other', { ...BASE, VIDYA_VOICE_LIVE_PLANS: 'pro' }, 'free').ok).toBe(false);
+    });
+
+    it('changes nothing when the setting is unset', () => {
+        expect(liveVoiceAccess('u-other', BASE, 'pro').ok).toBe(false);
+        expect(liveVoiceAccess('u-allowed', BASE, 'free').ok).toBe(true);
+    });
+
+    it('still needs the feature flag', () => {
+        expect(liveVoiceAccess('u-other', { ...BASE, VIDYA_VOICE_LIVE_ENABLED: 'false', VIDYA_VOICE_LIVE_PLANS: 'pro' }, 'pro').ok).toBe(false);
     });
 });
