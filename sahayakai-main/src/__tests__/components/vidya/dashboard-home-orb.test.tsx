@@ -8,6 +8,8 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 
 jest.mock('@/lib/firebase', () => ({ auth: { currentUser: null } }));
+// react-markdown is ESM-only (not in transformIgnorePatterns); the answer card's Markdown is not under test here.
+jest.mock('react-markdown', () => ({ __esModule: true, default: ({ children }: { children: string }) => children }));
 jest.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: jest.fn() }) }));
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn(), prefetch: jest.fn() }), usePathname: () => '/' }));
 let mockAuthUser: { uid: string; displayName?: string | null } = { uid: 'u1' };
