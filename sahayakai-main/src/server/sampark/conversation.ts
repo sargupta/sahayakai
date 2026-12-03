@@ -303,8 +303,9 @@ export function sargvisionAnytimeCalls(env: Env, school: SamparkSchool): boolean
 
 /**
  * A Sargvision roster contact whose number is on SAMPARK_RIYA_TEST_ALLOWED_NUMBERS: a team member's
- * own phone, exempt from the 30-day frequency cap (founder decision 2026-12-02). Only in roster
- * mode, so a real school's families are never exempt.
+ * own phone. Exempt from the 30-day frequency cap and the daily test cap (founder decision
+ * 2026-12-02), and from calling hours and the unresolved-earlier-call block (2026-12-03). Only in
+ * roster mode (never production), so a real school's families are never exempt.
  */
 export function rosterTestNumberExempt(env: Env, school: SamparkSchool, guardian: SamparkGuardian): boolean {
     return sargvisionRosterMode(env, school) && rosterNumberAllowed(env, guardian);
@@ -333,7 +334,10 @@ export function sargvisionAfterHoursOverride(env: Env, school: SamparkSchool, gu
     // (Sunday) and outside 10:00–20:00 IST, with no expiry. Only the calling-hours rule is lifted;
     // roster mode (emulator + non-production + nonprod database + Test mode), the allow-list,
     // consent, suppression and the per-contact daily cap all still apply.
-    if (sargvisionAnytimeCalls(env, school)) {
+    // Founder decision 2026-12-03: the team's own allow-listed numbers on the Sargvision roster can be
+    // called at any hour and on any day (staging included), so a live demo to a client or investor is
+    // never refused for the time of day. Real families never reach this: roster mode is off in production.
+    if (sargvisionAnytimeCalls(env, school) || (destination === 'guardian' && rosterTestNumberExempt(env, school, guardian))) {
         if (destination !== 'guardian' || !rosterNumberAllowed(env, guardian)) return { active: false, until: null, inactiveReason: 'not_allowed_number' };
         // No expiry: re-evaluated on every call; `until` is a rolling 24 h so consumers keep a timestamp.
         return { active: true, until: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString(), inactiveReason: null };
@@ -699,7 +703,7 @@ async function evaluate(deps: RiyaDeps, orgId: string, input: RiyaPreviewInput):
     const armedAt = school.localAfterHoursTest?.armedAt;
     const windowOverride = stagingOverride.active || !isRealProvider(provider)
         ? stagingOverride
-        : sargvisionRosterMode(env, school) && (armedAt || sargvisionAnytimeCalls(env, school))
+        : sargvisionRosterMode(env, school) && (armedAt || sargvisionAnytimeCalls(env, school) || rosterTestNumberExempt(env, school, guardian))
         ? sargvisionAfterHoursOverride(env, school, guardian, destPreview?.destination ?? null, now)
         : !armedAt || sargvisionRosterMode(env, school)
         ? stagingOverride
@@ -882,7 +886,9 @@ export async function startRiyaCall(deps: RiyaDeps, orgId: string, uid: string, 
     const unresolved = recent.find((c) =>
         c.guardianId === guardian.id && c.studentId === student.id && c.factsHash === factsHash &&
         (!isTerminalConversationState(c.state) || (c.state === 'unknown' && !c.reviewedAt)));
-    if (unresolved) throw conflict('UNRESOLVED_PREVIOUS_CALL', 'An earlier call to this family about the same thing has no confirmed outcome yet; check it before calling again');
+    // A team test number is never held back by an earlier test call left without an outcome (founder
+    // decision 2026-12-03: nothing may stop a demo call to the team's own phones).
+    if (unresolved && !rosterTestNumberExempt(env, school, guardian)) throw conflict('UNRESOLVED_PREVIOUS_CALL', 'An earlier call to this family about the same thing has no confirmed outcome yet; check it before calling again');
 
     // 9b. Test mode: a small daily cap on calls to the test phone.
     if (isRealProvider(provider)) {
