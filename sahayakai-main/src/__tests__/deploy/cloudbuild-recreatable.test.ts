@@ -76,9 +76,11 @@ describe('cloudbuild.yaml: no revision-level warm instances', () => {
     }
   });
 
-  it('declares warm capacity at the service level (--min >= 1) in both regions', () => {
+  // Scale to zero since 3 Dec 2026 (founder decision: pay only when the app is used).
+  // --min stays declared so a deploy always resets it, never inherits a stale value.
+  it('declares service-level capacity explicitly (--min=0) in both regions', () => {
     for (const step of prodDeploySteps()) {
-      expect(Number(flag(step, '--min'))).toBeGreaterThanOrEqual(1);
+      expect(flag(step, '--min')).toBe('0');
       expect(flag(step, '--min-instances')).toBe('0');
     }
   });
