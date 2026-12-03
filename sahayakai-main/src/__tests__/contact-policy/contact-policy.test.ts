@@ -6,7 +6,7 @@
  * failing closed.
  */
 
-import { checkContact, clearanceFor, contactHours, contactHoursVerdict, type ContactPolicyStore } from '@/lib/contact-policy';
+import { checkContact, uncappedNumberHashes, clearanceFor, contactHours, contactHoursVerdict, type ContactPolicyStore } from '@/lib/contact-policy';
 import { FREQUENCY_CAP, FREQUENCY_WINDOW_MS } from '@/lib/sampark/policy/gate';
 import { hashPhone } from '@/lib/sampark/phone';
 import { createMemorySamparkRepo } from '@/lib/sampark/repo/memory';
@@ -210,5 +210,37 @@ describe('fails closed', () => {
         const input = { orgId: ORG, kind: 'routine' as const, at: ist(11) };
         expect(clearanceFor(input, await check(await repoWith(), ist(11)))).toMatchObject({ orgId: ORG, phoneHash: hashPhone(PARENT) });
         expect(clearanceFor(input, await check(await repoWith(), ist(19, 5)))).toBeNull();
+    });
+});
+
+
+// Founder decision 2026-12-03: the company's own demo number is never capped or held to calling
+// hours in production; opt-outs still apply; every other number keeps both rules.
+describe('CONTACT_POLICY_UNCAPPED_NUMBERS: the company demo phone', () => {
+    const OWN = '+916363740720';
+    const saved = process.env.CONTACT_POLICY_UNCAPPED_NUMBERS;
+    afterEach(() => {
+        if (saved === undefined) delete process.env.CONTACT_POLICY_UNCAPPED_NUMBERS;
+        else process.env.CONTACT_POLICY_UNCAPPED_NUMBERS = saved;
+    });
+
+    it('parses the list and ignores junk', () => {
+        expect(uncappedNumberHashes({ CONTACT_POLICY_UNCAPPED_NUMBERS: ` ${OWN}, junk, ` }).size).toBe(1);
+        expect(uncappedNumberHashes({}).size).toBe(0);
+    });
+
+    it('lets the demo phone through past the cap and outside hours; another number is still capped', async () => {
+        process.env.CONTACT_POLICY_UNCAPPED_NUMBERS = OWN;
+        const store = { getSuppression: async () => null, countCallsToPhoneSince: async () => 99, countContactsToPhoneSince: async () => 99 };
+        const lateNight = new Date('2026-12-03T17:30:00Z'); // 23:00 IST
+        expect(await checkContact({ orgId: 'o', kind: 'routine', at: lateNight, phone: { e164: OWN } } as never, store as never)).toMatchObject({ allowed: true });
+        expect(await checkContact({ orgId: 'o', kind: 'routine', at: lateNight, phone: { e164: '+919800000123' } } as never, store as never)).toMatchObject({ allowed: false, reason: 'frequency_cap' });
+    });
+
+    it('still honours an opt-out for the demo phone', async () => {
+        process.env.CONTACT_POLICY_UNCAPPED_NUMBERS = OWN;
+        const store = { getSuppression: async () => ({ scope: 'all', status: 'active' }), countCallsToPhoneSince: async () => 0, countContactsToPhoneSince: async () => 0 };
+        const d = await checkContact({ orgId: 'o', kind: 'routine', at: new Date('2026-12-03T06:00:00Z'), phone: { e164: OWN } } as never, store as never);
+        expect(d.allowed).toBe(false);
     });
 });

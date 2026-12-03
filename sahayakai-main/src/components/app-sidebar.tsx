@@ -5,7 +5,6 @@ import { usePathname, useRouter } from "next/navigation"
 import Link from "next/link"
 import {
   ArrowUpRight,
-  AudioLines,
   Bell,
   BookMarked,
   CalendarDays,
@@ -309,27 +308,39 @@ export function AppSidebar({ collapsed = false, onToggleCollapsed, forceFull = f
     if (!pressVidyaEntry()) router.push("/")
   }
 
+  // Talk to VIDYA, as the design system's SideRail draws it: the orb is VIDYA
+  // herself (orb-resting, never a glyph inside), then the title and a one-line
+  // hint, on an accent-tint-soft pill.
+  const vidyaOrb = (size: number) => (
+    <span
+      aria-hidden="true"
+      className="shrink-0 rounded-pill shadow-orb"
+      style={{ width: size, height: size, background: "var(--orb-resting)" }}
+    />
+  )
+
   const lead = (mode: "full" | "rail") =>
     mode === "full" ? (
       <button
         type="button"
         onClick={talkToVidya}
-        className="focus-ring flex min-h-11 w-full items-center gap-3 rounded-pill border border-tint-accent-border bg-tint-accent px-4 text-left font-display text-value font-semibold text-saffron-700 transition-colors duration-small ease-standard hover:bg-tint-accent-strong"
+        className="focus-ring flex min-h-[50px] w-full items-center gap-[11px] rounded-pill border border-tint-accent-border bg-tint-accent-soft py-1.5 pl-[7px] pr-3.5 text-left transition-colors duration-small ease-standard hover:bg-tint-accent-strong"
       >
-        <AudioLines aria-hidden="true" strokeWidth={1.7} className="h-[18px] w-[18px] shrink-0" />
-        <span className="flex-1">{t("Talk to VIDYA")}</span>
+        {vidyaOrb(34)}
+        <span className="flex min-w-0 flex-col">
+          <span className="font-display text-value font-semibold text-ink-900">{t("Talk to VIDYA")}</span>
+          <span className="mt-px text-xs leading-snug text-ink-600">{t("Speak or type, any language")}</span>
+        </span>
       </button>
     ) : (
       <button
         type="button"
         onClick={talkToVidya}
         aria-label={t("Talk to VIDYA")}
-        className="focus-ring group/rail flex min-h-11 w-full flex-col items-center gap-1 rounded-tile py-1.5"
+        className="focus-ring flex w-full flex-col items-center justify-center gap-[5px] rounded-tile border border-tint-accent-border bg-tint-accent-soft pb-[7px] pt-1.5 transition-colors duration-small ease-standard hover:bg-tint-accent-strong"
       >
-        <span className="flex h-9 w-12 items-center justify-center rounded-pill border border-tint-accent-border bg-tint-accent text-saffron-700 transition-colors duration-small ease-standard group-hover/rail:bg-tint-accent-strong">
-          <AudioLines aria-hidden="true" strokeWidth={1.7} className="h-[18px] w-[18px]" />
-        </span>
-        <span className="text-xs font-semibold leading-tight text-saffron-700">VIDYA</span>
+        {vidyaOrb(32)}
+        <span className="text-xs font-semibold leading-tight text-ink-900">VIDYA</span>
       </button>
     )
 

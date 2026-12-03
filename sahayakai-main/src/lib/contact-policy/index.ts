@@ -134,6 +134,16 @@ function suppressionBlocks(s: Suppression | null, kind: ContactKind): boolean {
     return s.scope === 'all' || (s.scope === 'routine' && kind === 'routine');
 }
 
+/** Hashes of CONTACT_POLICY_UNCAPPED_NUMBERS: the company's own demo phones, never families. */
+export function uncappedNumberHashes(env: Record<string, string | undefined> = process.env): Set<string> {
+    const out = new Set<string>();
+    for (const raw of (env.CONTACT_POLICY_UNCAPPED_NUMBERS ?? '').split(',')) {
+        const e164 = raw.trim() ? normalizeIndianPhone(raw.trim()) : null;
+        if (e164) out.add(hashPhone(e164));
+    }
+    return out;
+}
+
 export async function checkContact(input: ContactCheckInput, store: ContactPolicyStore): Promise<ContactDecision> {
     let phoneHash: string | null = null;
     const deny = (reason: ContactDenial, message: string, nextAllowedAt: Date | null = null): ContactDecision =>
@@ -160,6 +170,11 @@ export async function checkContact(input: ContactCheckInput, store: ContactPolic
                 return deny('school_paused', `The school paused calls (${input.schoolPause.reason}), so this call was not placed.`);
             }
         }
+
+        // Founder decision 2026-12-03: the company's own demo numbers (CONTACT_POLICY_UNCAPPED_NUMBERS,
+        // comma-separated E.164) are never capped or held to calling hours, so a live demo to a client
+        // or investor is never refused. Opt-outs and school pauses above still apply to them.
+        if (uncappedNumberHashes().has(phoneHash)) return { allowed: true, phoneHash };
 
         // Gate rule 14: the frequency cap, routine calls only, every path counted.
         if (input.kind === 'routine') {
