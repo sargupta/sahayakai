@@ -27,7 +27,7 @@
  *      emergencyBypassConsent may reach a family whose consent is merely
  *      UNRECORDED — never one that explicitly said no                    → consent_denied / no_consent
  *  13. no language resolvable                                            → language_unknown
- *  14. non-emergency and ≥ 4 calls to this phone in 30 days               → frequency_cap
+ *  14. non-emergency and ≥ 12 calls to this phone in 30 days              → frequency_cap
  *  15. (dispatch stage only) outside the calling window                   → defer until the next opening
  *
  * CUSTODY (rule 10, hardening H8). Every other sensitive flag lets a class-wide
@@ -64,8 +64,12 @@ import type {
     Suppression,
 } from '@/types/sampark';
 
-/** Routine calls per phone per 30 days before the cap blocks (plan §4④ "Frequency"). */
-export const FREQUENCY_CAP = 4;
+/**
+ * Routine calls per phone per 30 days before the cap blocks (plan §4④ "Frequency").
+ * Founder decision 2026-12-02: 12 a month (was 4). Staff test numbers on the Sargvision roster
+ * are exempt altogether (server/sampark/conversation.ts, rosterTestNumberExempt).
+ */
+export const FREQUENCY_CAP = 12;
 export const FREQUENCY_WINDOW_DAYS = 30;
 export const FREQUENCY_WINDOW_MS = FREQUENCY_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 

@@ -191,7 +191,7 @@ export function blockReasonLabel(t: Translate, reason: BlockReason): string {
         case 'fee_category_excluded': return t("Not sent to parents of RTE or fee-waived students");
         case 'sensitive_flag': return t("A sensitive flag on the child stops automated calls");
         case 'human_only_purpose': return t("A member of staff must make this call");
-        case 'frequency_cap': return t("Already called four times in the last 30 days");
+        case 'frequency_cap': return t("Called too often recently");
         case 'mode_forbids_dialing': return t("The current mode does not allow calls");
         case 'synthetic_number_not_allowed': return t("A test number, reachable only in Practice mode");
         case 'purpose_not_available': return t("This kind of call is not available yet");

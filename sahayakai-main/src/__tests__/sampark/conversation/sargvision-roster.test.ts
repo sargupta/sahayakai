@@ -26,6 +26,7 @@ import {
     type RiyaDeps,
 } from '@/server/sampark/conversation';
 import { SamparkServiceError } from '@/server/sampark/errors';
+import { FREQUENCY_CAP } from '@/lib/sampark/policy/gate';
 import { sargvisionRosterEnabled } from '@/server/sampark/sargvision';
 import type { SamparkSchool } from '@/types/sampark';
 
@@ -196,14 +197,21 @@ describe('Sargvision roster calls (Riya service)', () => {
         expect(s.fetchImpl).toHaveBeenCalledTimes(1);
     });
 
-    it('caps calls per contact; another contact is unaffected', async () => {
+    // Founder bug 2026-12-02: the founder's own allow-listed number was refused with "already called
+    // four times in the last 30 days" while testing. Class gate: an allow-listed team number on the
+    // roster is never stopped by the 30-day frequency cap NOR by the per-contact daily cap, however
+    // many times it is called; families keep both caps (gate.test / frequency-cap-12.test).
+    it('never caps calls to an allow-listed team number: more than FREQUENCY_CAP calls all ring', async () => {
         const s = await setupRoster({ env: localEnv({ SAMPARK_RIYA_TEST_DAILY_CAP: '1' }) });
-        await (await start(s.deps, 'sv-shree')).run();
-        // The first call is still "initiated", which also holds the school lock; finish it as the webhook would.
-        const [first] = await s.calls.listCalls(SARGVISION_ORG_ID, 10);
-        await s.calls.mutateCall(SARGVISION_ORG_ID, first.id, (c) => ({ ...c, state: 'completed', endedAt: c.createdAt }));
-        await s.deps.repo.releaseLock(`riya:${SARGVISION_ORG_ID}`, first.id).catch(() => undefined);
-        expect(await code((await start(s.deps, 'sv-shree')).run())).toMatch(/TEST_CALL_CAP_REACHED|RIYA_CALL_IN_PROGRESS/);
+        for (let i = 0; i < FREQUENCY_CAP + 2; i++) {
+            const { preview, run } = await start(s.deps, 'sv-abhishek');
+            expect(preview.refusals.map((r) => r.code)).not.toContain('GATE_BLOCKED');
+            const r = await run();
+            expect(r.call.state).toBe('initiated');
+            await s.calls.mutateCall(SARGVISION_ORG_ID, r.call.id, (c) => ({ ...c, state: 'completed', endedAt: c.createdAt }));
+            await s.deps.repo.releaseLock(`riya:${SARGVISION_ORG_ID}`, r.call.id).catch(() => undefined);
+        }
+        expect(s.fetchImpl).toHaveBeenCalledTimes(FREQUENCY_CAP + 2);
     });
 
     it('refuses a number that is not on the allow-list', async () => {
@@ -244,16 +252,20 @@ describe('Sargvision roster calls (Riya service)', () => {
         expect(s.fetchImpl).not.toHaveBeenCalled();
     });
 
-    it('after hours: refused unless the local window is armed; armed, it opens for allow-listed contacts only', async () => {
-        const closed = await setupRoster({ at: WED_21_IST });
+    // Founder decision 2026-12-03: the team's allow-listed numbers ring at any hour (live demos to
+    // clients and investors); a roster contact off the allow-list stays bound by calling hours.
+    it('after hours: allow-listed team numbers ring at any hour; a number off the allow-list is refused', async () => {
+        const closed = await setupRoster({ at: WED_21_IST, env: localEnv({ SAMPARK_RIYA_TEST_ALLOWED_NUMBERS: ALLOWED[0] }) });
         const p = await start(closed.deps, 'sv-nandini');
         expect(p.preview.refusals.map((r) => r.code)).toContain('OUTSIDE_CALLING_HOURS');
 
         const arm = { armedAt: '2026-10-07T15:00:00Z', until: '2026-10-07T17:00:00Z' };
-        const open = await setupRoster({ at: WED_21_IST, school: { localAfterHoursTest: arm } });
+        const open = await setupRoster({ at: WED_21_IST });
         const q = await start(open.deps, 'sv-nandini');
         expect(q.preview.ok).toBe(true);
-        expect(q.preview.testWindowOverride).toEqual({ until: '2026-10-07T17:00:00.000Z' });
+        expect(q.preview.testWindowOverride).not.toBeNull();
+        await q.run();
+        expect(open.fetchImpl).toHaveBeenCalledTimes(1);
         const avail = riyaAvailability({ ...schoolFixture({ orgId: SARGVISION_ORG_ID, mode: 'test', isDemo: false }), localAfterHoursTest: arm }, localEnv(), WED_21_IST);
         expect(avail.rosterMode).toBe(true);
         expect(avail.localAfterHoursUntil).toBe('2026-10-07T17:00:00.000Z');
@@ -262,14 +274,17 @@ describe('Sargvision roster calls (Riya service)', () => {
         const g = { phoneHash: hashPhone('+919876543210') } as never;
         expect(sargvisionAfterHoursOverride(localEnv(), sv, g, 'guardian', WED_21_IST)).toMatchObject({ active: false, inactiveReason: 'not_allowed_number' });
         expect(sargvisionAfterHoursOverride(localEnv({ NODE_ENV: 'production' }), sv, { phoneHash: hashPhone(ALLOWED[0]) } as never, 'guardian', WED_21_IST)).toMatchObject({ active: false, inactiveReason: 'not_roster_school' });
-        expect(sargvisionAfterHoursOverride(localEnv(), sv, { phoneHash: hashPhone(ALLOWED[0]) } as never, 'guardian', new Date('2026-10-07T18:00:00Z'))).toMatchObject({ active: false, inactiveReason: 'expired' });
-        expect(sargvisionAfterHoursOverride(localEnv(), { ...sv, localAfterHoursTest: { armedAt: arm.armedAt, until: '2026-10-07T20:00:00Z' } }, { phoneHash: hashPhone(ALLOWED[0]) } as never, 'guardian', WED_21_IST)).toMatchObject({ active: false, inactiveReason: 'longer_than_3_hours' });
+        // An allow-listed team number is open whatever the armed window says (expired, too long, none).
+        expect(sargvisionAfterHoursOverride(localEnv(), sv, { phoneHash: hashPhone(ALLOWED[0]) } as never, 'guardian', new Date('2026-10-07T18:00:00Z'))).toMatchObject({ active: true });
+        expect(sargvisionAfterHoursOverride(localEnv(), { ...sv, localAfterHoursTest: undefined }, { phoneHash: hashPhone(ALLOWED[0]) } as never, 'guardian', WED_21_IST)).toMatchObject({ active: true });
+        // Never for the school test phone destination.
+        expect(sargvisionAfterHoursOverride(localEnv(), { ...sv, localAfterHoursTest: undefined }, { phoneHash: hashPhone(ALLOWED[0]) } as never, 'test_phone', WED_21_IST).active).toBe(false);
     });
 
     // Founder request 2026-11-15: the Sargvision TEST class can be called on Sundays and after hours.
     const SUN_2330_IST = new Date('2026-10-04T18:00:00Z'); // Sunday (school off-day), 23:30 IST; before the PTM date
     it('SAMPARK_SARGVISION_ANYTIME_CALLS: Sunday / late night allowed for roster numbers only, and it dials', async () => {
-        const closed = await setupRoster({ at: SUN_2330_IST });
+        const closed = await setupRoster({ at: SUN_2330_IST, env: localEnv({ SAMPARK_RIYA_TEST_ALLOWED_NUMBERS: ALLOWED[0] }) });
         expect((await start(closed.deps, 'sv-alyssa')).preview.refusals.map((r) => r.code)).toContain('OUTSIDE_CALLING_HOURS');
 
         const anytime = await setupRoster({ at: SUN_2330_IST, env: localEnv({ SAMPARK_SARGVISION_ANYTIME_CALLS: 'true' }) });

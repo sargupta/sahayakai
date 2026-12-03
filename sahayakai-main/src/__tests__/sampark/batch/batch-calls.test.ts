@@ -550,17 +550,17 @@ describe('safety rails', () => {
         expect(p.blockers.map((b) => b.code)).toContain('BATCH_NEEDS_OWN_NUMBERS');
     });
 
-    it('outside calling hours the campaign waits and dials when the window opens', async () => {
+    // Founder decision 2026-12-03: the Sargvision roster's allow-listed team numbers ring at any hour,
+    // so a class announcement to them is never held for calling hours.
+    it('outside calling hours a roster batch to the team\'s allow-listed numbers still dials', async () => {
         const t = await setup({ count: 2, provider: 'vobiz-roster', concurrency: 2, at: WED_21_IST });
         const p = await previewBatch(t.deps, t.org, ADMIN, { grade: 7, section: 'A', reason: 'holiday_announcement', facts: HOLIDAY });
         expect(p.ok).toBe(true);
-        expect(p.waiting?.code).toBe('OUTSIDE_CALLING_HOURS');
+        expect(p.waiting?.code).not.toBe('OUTSIDE_CALLING_HOURS');
         const { campaign } = await createFrom(t);
-        expect(t.dials).toHaveLength(0);
-        expect((await t.batches.get(t.org, campaign.id))?.waitingReason).toBe('OUTSIDE_CALLING_HOURS');
-        t.clock.set(new Date('2026-10-08T05:00:00Z')); // Thursday 10:30 IST
         await runBatchTick(t.deps);
         expect(t.dials).toHaveLength(2);
+        expect((await t.batches.get(t.org, campaign.id))?.waitingReason ?? null).not.toBe('OUTSIDE_CALLING_HOURS');
     });
 
     it('the daily batch limit stops further real dials', async () => {

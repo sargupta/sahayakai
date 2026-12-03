@@ -18,6 +18,7 @@
  * Nothing here reaches a network: the Vobiz carrier is constructed with a fake
  * placeCall and a fake token minter.
  */
+import { FREQUENCY_CAP } from '@/lib/sampark/policy/gate';
 import { materialiseCampaignIntents } from '@/lib/sampark/audience';
 import { REAL_CALL_LEASE_MS, runDispatchTick, TEST_MODE_MAX_IN_FLIGHT, type DispatchDeps } from '@/lib/sampark/dispatch/dispatcher';
 import { settleCall } from '@/lib/sampark/dispatch/settle';
@@ -445,9 +446,9 @@ describe('test mode rings only the school’s test phone, one call at a time', (
         expect(count).toHaveBeenCalledWith(ORG, 'hash:g001', expect.any(Date), true);
         expect(await repo.getIntent(ORG, idFor('g001'))).toMatchObject({ status: 'retry_wait', attempts: 1 });
 
-        // Four calls to the guardian's number from other campaigns: with one own attempt a guardian
-        // call would subtract it (3 → allowed); a test call's attempt rang the test phone, so 4 → capped.
-        count.mockResolvedValue(4);
+        // FREQUENCY_CAP calls to the guardian's number from other campaigns: with one own attempt a
+        // guardian call would subtract it (cap − 1 → allowed); a test call's attempt rang the test phone, so the cap → capped.
+        count.mockResolvedValue(FREQUENCY_CAP);
         clock.advance(2 * HOUR);
         await runDispatchTick(d, DEFAULT_OPTS);
         expect(sim.requests).toHaveLength(1);

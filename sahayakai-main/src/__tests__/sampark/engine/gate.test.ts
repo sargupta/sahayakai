@@ -175,7 +175,10 @@ describe('evaluateGate — each block reason', () => {
         expect(blockReason(input({ guardian: guardian('g1', { crmLanguage: null }) }))).toBe('language_unknown');
     });
 
-    it('14. ≥ 4 routine calls in 30 days → frequency_cap; emergencies are exempt', () => {
+    it('14. ≥ 12 routine calls in 30 days → frequency_cap; emergencies are exempt', () => {
+        // Founder decision 2026-12-02: 12 a month (was 4).
+        expect(FREQUENCY_CAP).toBe(12);
+        expect(evaluateGate(input({ recentCallsToPhone: 11 })).kind).toBe('allow');
         expect(evaluateGate(input({ recentCallsToPhone: FREQUENCY_CAP - 1 })).kind).toBe('allow');
         expect(blockReason(input({ recentCallsToPhone: FREQUENCY_CAP }))).toBe('frequency_cap');
         expect(evaluateGate(input({ spec: D4, recentCallsToPhone: 40, now: istInstant('2026-10-07', 7) })).kind).toBe('allow');
@@ -248,7 +251,7 @@ describe('evaluateGate — precedence (first rule wins)', () => {
     });
 
     it('any block beats the window: a blocked call is not merely deferred', () => {
-        expect(blockReason(input({ now: istInstant('2026-10-07', 22), recentCallsToPhone: 9 }))).toBe('frequency_cap');
+        expect(blockReason(input({ now: istInstant('2026-10-07', 22), recentCallsToPhone: FREQUENCY_CAP }))).toBe('frequency_cap');
     });
 });
 

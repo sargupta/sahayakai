@@ -25,11 +25,11 @@ export const CALL_REFUSAL_LABELS: Readonly<Record<string, string>> = {
         'Please reach them another way, such as a WhatsApp message or a note home.',
     // The shared contact check (src/lib/contact-policy). Each reuses wording already translated in
     // every locale: an opt-out reads like PARENT_OPTED_OUT, the 30-day cap uses Sampark's own line
-    // (4 routine calls in 30 days), and a check that could not run reads like SUPPRESSION_CHECK_FAILED.
+    // (FREQUENCY_CAP routine calls in 30 days), and a check that could not run reads like SUPPRESSION_CHECK_FAILED.
     OPTED_OUT:
         'This parent asked not to be called again, so we have not placed the call. ' +
         'Please reach them another way, such as a WhatsApp message or a note home.',
-    FREQUENCY_CAP: 'Already called four times in the last 30 days',
+    FREQUENCY_CAP: 'Called too often recently',
     // The school paused its calls (Sampark console); reuses the console's own translated line.
     SCHOOL_PAUSED: 'Calls are paused for this school',
     CONTACT_POLICY_UNAVAILABLE: "We could not check this parent's call preferences just now. Please try again in a minute.",
