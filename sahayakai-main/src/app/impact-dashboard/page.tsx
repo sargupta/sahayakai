@@ -1,6 +1,7 @@
 "use client";
 
 import { TeacherAnalyticsDashboard } from "@/components/teacher-analytics-dashboard";
+import { TeacherActivityPanel } from "@/components/impact/teacher-activity-panel";
 import { useAuth } from "@/context/auth-context";
 import { AuthGate } from "@/components/auth/auth-gate";
 import { useLanguage } from "@/context/language-context";
@@ -30,6 +31,8 @@ export default function ImpactDashboardPage() {
           {t("Track your teaching journey and see the difference you're making in your classroom.")}
         </p>
       </div>
+
+      <TeacherActivityPanel userId={user.uid} />
 
       <TeacherAnalyticsDashboard userId={user.uid} />
     </div>
